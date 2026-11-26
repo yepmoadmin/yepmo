@@ -1,0 +1,25 @@
+# Investor profile. FILL IN / edit any time. Used for position sizing and fit checks.
+base_currency = "GBP"
+country = "UK"
+accounts = ["Stocks & Shares ISA"]
+platform = ""                      # e.g. Trading 212, Hargreaves Lansdown, AJ Bell
+risk_appetite = "balanced"
+horizons = ["short", "long"]
+trend_pot_pct = 20.0               # share of portfolio for active ideas; rest in a global index fund
+max_drawdown_tolerance_pct = 25.0
+sectors_of_interest = []
+sectors_to_avoid = []
+allowed_asset_classes = ["equity", "etf", "index_fund", "government_bond", "corporate_bond", "reit", "precious_metal", "commodity"]
+allowed_exchanges = ["LSE", "NYSE", "NASDAQ", "XETRA", "EURONEXT"]
+benchmark = "VWRL"                 # FTSE All-World tracker used as the Shadow Index
+alert_cap_per_week = 2
+quiet_hours = ["22:00", "07:00"]
+simulator_starting_balance = 10000.0
+skill_level = 1
+
+[costs]
+dealing_fee_gbp = 0.0
+fx_fee_pct = 0.15
+uk_stamp_duty_pct = 0.5            # most UK share purchases; not ETFs or AIM
+platform_fee_pct_annual = 0.25
+capital_gains_tax_pct = 0.0        # 0 inside an ISA

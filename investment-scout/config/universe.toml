@@ -1,0 +1,40 @@
+# Research universe. Asset metadata only (no prices). Check each entry against
+# the issuer/exchange before relying on it; set isa_eligible once verified.
+# Prices come from the configured data providers (see DATA_SOURCES.md).
+
+[[asset]]
+symbol = "VWRL"
+name = "Vanguard FTSE All-World UCITS ETF"
+asset_class = "etf"
+exchange = "LSE"
+currency = "GBP"
+country = "Global"
+sector = "diversified"
+watchlist = true
+
+[[asset]]
+symbol = "ISF"
+name = "iShares Core FTSE 100 UCITS ETF"
+asset_class = "etf"
+exchange = "LSE"
+currency = "GBP"
+country = "UK"
+sector = "diversified"
+
+[[asset]]
+symbol = "IGLT"
+name = "iShares Core UK Gilts UCITS ETF"
+asset_class = "government_bond"
+exchange = "LSE"
+currency = "GBP"
+country = "UK"
+sector = "government"
+
+[[asset]]
+symbol = "SGLN"
+name = "iShares Physical Gold ETC"
+asset_class = "precious_metal"
+exchange = "LSE"
+currency = "GBP"
+country = "Global"
+sector = "gold"

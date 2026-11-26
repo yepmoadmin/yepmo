@@ -1,0 +1,9 @@
+# Macro inputs with provenance. FILL IN from authoritative sources (Bank of
+# England, ONS, DMO). Leave a value empty if you have not checked it today:
+# the system will then refuse to claim an opportunity beats cash.
+cash_rate_annual_pct = ""        # e.g. Bank Rate or your best easy-access rate
+cash_rate_source = ""            # URL
+gilt_yield_annual_pct = ""       # e.g. 2-year or 10-year gilt yield
+gilt_yield_source = ""
+regime = ""                      # risk_on / neutral / risk_off (your judgement, labelled)
+as_of = ""                       # ISO date you checked these

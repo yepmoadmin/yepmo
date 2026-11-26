@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Investment Scout</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#16202a;--muted:#5b6774;--line:#e2e6ea;--accent:#1f5f8b;
+--buy:#17703f;--wait:#8a6d00;--avoid:#a12a2a;--risk:#a12a2a;--att:#8a6d00;--opp:#17703f;--chip:#eef2f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1418;--panel:#161d23;--ink:#e6edf3;--muted:#9aa7b3;
+--line:#26313a;--accent:#6fb3e0;--buy:#4cc38a;--wait:#e0b84c;--avoid:#ef7a7a;--risk:#ef7a7a;--att:#e0b84c;--opp:#4cc38a;--chip:#1e2830}}
+:root[data-theme="dark"]{--bg:#0f1418;--panel:#161d23;--ink:#e6edf3;--muted:#9aa7b3;--line:#26313a;--accent:#6fb3e0;
+--buy:#4cc38a;--wait:#e0b84c;--avoid:#ef7a7a;--risk:#ef7a7a;--att:#e0b84c;--opp:#4cc38a;--chip:#1e2830}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:16px;margin:0}header .meta{color:var(--muted);font-size:12px}
+.banner{padding:8px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+.banner.halt{background:var(--avoid);color:#fff}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+nav button{border:0;background:none;color:var(--muted);padding:6px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;font:inherit}
+nav button.on{background:var(--chip);color:var(--ink);font-weight:600}
+main{padding:16px;max-width:1280px;margin:0 auto}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.card h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.kpi{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px}
+.wrap{overflow-x:auto}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;background:var(--chip)}
+.BUY,.INCREASE,.OPPORTUNITY{color:var(--buy)}.WAIT,.HOLD,.ATTENTION{color:var(--wait)}.AVOID,.SELL,.REDUCE,.RISK,.NO_ACTION{color:var(--avoid)}
+.sim{color:#fff;background:#7b4bb3}
+.muted{color:var(--muted)}.small{font-size:12px}
+button.act,select,input{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button.act{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
+ul{margin:4px 0;padding-left:18px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--chip);padding:8px;border-radius:6px}
+.clickable{cursor:pointer}.clickable:hover{background:var(--chip)}
+</style>
+</head>
+<body>
+<header><h1>Investment Scout</h1><span class="meta" id="clock"></span><span class="meta" id="health"></span></header>
+<div class="banner" id="banner">Research and paper-trading only. Not regulated financial advice. No return is guaranteed. Scores rank research priority; they are not probabilities of profit.</div>
+<nav id="nav"></nav>
+<main id="view"></main>
+<script>
+"use strict";
+// All untrusted text is inserted with textContent (never innerHTML).
+const SECTIONS=["Overview","Best Opportunities","Short-Term","Long-Term","Global Markets","Portfolio","Watchlists",
+"Research","Risk Management","AI Council","Alerts","Journal","Performance","Settings"];
+let current="Overview";
+const $=(id)=>document.getElementById(id);
+function el(tag,attrs={},...kids){const e=document.createElement(tag);
+ for(const [k,v] of Object.entries(attrs||{})){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}
+ for(const k of kids.flat()){if(k==null)continue;e.append(k instanceof Node?k:document.createTextNode(String(k)))}return e}
+const fmt=(v,d=2)=>v==null||Number.isNaN(v)?"–":Number(v).toLocaleString("en-GB",{maximumFractionDigits:d,minimumFractionDigits:d});
+const pct=(v,d=1)=>v==null?"–":`${Number(v).toFixed(d)}%`;
+const tag=(t)=>el("span",{class:`tag ${t}`},t);
+async function api(p,opts){const r=await fetch(p,opts);if(!r.ok)throw new Error(`${p}: ${r.status}`);return r.json()}
+function card(title,...kids){return el("div",{class:"card"},el("h3",{},title),...kids)}
+function table(cols,rows,onclick){return el("div",{class:"wrap"},el("table",{},el("thead",{},el("tr",{},cols.map(c=>el("th",{},c[0])))),
+ el("tbody",{},rows.length?rows.map(r=>el("tr",onclick?{class:"clickable",onclick:()=>onclick(r)}:{},cols.map(c=>el("td",{},c[1](r))))):el("tr",{},el("td",{colspan:cols.length,class:"muted"},"Nothing yet.")))))}
+const recCols=[["Asset",r=>[r.asset_name," ",r.data_label==="simulated"?el("span",{class:"tag sim"},"SIMULATED"):null]],["Ticker",r=>`${r.ticker} · ${r.exchange}`],
+ ["Horizon",r=>r.investment_horizon],["Call",r=>tag(r.recommendation_type)],["Score",r=>fmt(r.opportunity_score,0)],
+ ["Confidence",r=>`${r.confidence} (evidence ${fmt(r.evidence_quality,2)})`],["Exp. return",r=>pct(r.expected_return_pct)],
+ ["Downside",r=>pct(r.estimated_downside_pct)],["Price",r=>`${fmt(r.current_price)} ${r.currency}`],["Price time",r=>(r.price_timestamp||"").slice(0,16)]];
+function nav(){$("nav").replaceChildren(...SECTIONS.map(s=>el("button",{class:s===current?"on":"",onclick:()=>{current=s;render()}},s)))}
+async function render(){nav();const v=$("view");v.replaceChildren(el("p",{class:"muted"},"Loading…"));
+ try{v.replaceChildren(await (VIEWS[current]||(()=>el("p",{},"n/a")))())}catch(e){v.replaceChildren(card("Error",el("p",{},e.message)))}}
+async function showRec(r){const d=await api(`/api/recommendations/${encodeURIComponent(r.recommendation_id)}`);current="Research";nav();$("view").replaceChildren(recDetail(d))}
+function scen(s){return el("tr",{},el("td",{},s.name),el("td",{},pct(s.probability*100,0)),el("td",{},pct(s.return_pct)),el("td",{},`${fmt(s.horizon_months,0)} mo`),el("td",{},(s.assumptions||[]).join("; ")))}
+function list(items){return el("ul",{},(items||[]).map(i=>el("li",{},typeof i==="string"?i:JSON.stringify(i))))}
+function recDetail(d){
+ return el("div",{class:"grid"},
+  card("Recommendation",el("div",{class:"kpi"},d.asset_name," ",tag(d.recommendation_type)),el("p",{},d.investment_thesis),
+   el("p",{class:"small muted"},`${d.ticker} · ${d.exchange} · ${d.asset_class} · ${d.investment_horizon} · ${d.holding_period}`),
+   el("p",{class:"small"},`Price ${fmt(d.current_price)} ${d.currency} at ${d.price_timestamp} · ID ${d.recommendation_id}`),
+   el("p",{class:"small"},`Score ${fmt(d.opportunity_score,1)} (${d.classification}) · confidence ${d.confidence} · evidence ${fmt(d.evidence_quality,2)} · model ${d.model_version}`),
+   el("p",{class:"small muted"},d.disclaimer)),
+  card("Scenarios (model assumptions, not guarantees)",el("div",{class:"wrap"},el("table",{},el("thead",{},el("tr",{},["Case","Prob.","Return","Horizon","Assumptions"].map(x=>el("th",{},x)))),
+   el("tbody",{},[d.bull_scenario,d.base_scenario,d.bear_scenario].map(scen)))),
+   el("p",{},`Probability-weighted expected return ${pct(d.expected_return_pct,2)} · estimated downside ${pct(d.estimated_downside_pct)} · risk/reward ${fmt(d.risk_reward)}`),
+   el("p",{class:"small muted"},(d.bull_scenario.evidence||[])[0]||"")),
+  card("Entry, exit and invalidation",el("b",{},"Entry"),list(d.entry_conditions),el("b",{},"Exit"),list(d.exit_strategy),el("b",{},"Invalidation"),list(d.invalidation_conditions),
+   d.suggested_position?el("p",{},`Suggested size: ${fmt(d.suggested_position.value)} (${pct(d.suggested_position.pct_of_portfolio,2)} of portfolio), planned loss ${fmt(d.suggested_position.planned_loss)}, gap-stressed ${fmt(d.suggested_position.stressed_loss)}; binding: ${d.suggested_position.binding_constraint}`):el("p",{class:"muted"},"No position size: not a BUY.")),
+  card("Main risks",list(d.main_risks),el("b",{},"Catalysts"),list(d.catalysts)),
+  card("Risk engine",el("p",{},d.risk.approved?"Approved within policy":"REJECTED"),list(d.risk.hard_violations),el("b",{},"Warnings"),list(d.risk.warnings),
+   el("b",{},"Stress tests (portfolio %)"),list(Object.entries(d.risk.stress_results||{}).map(([k,v])=>`${k}: ${v}%`))),
+  card("Opportunity cost",table([["Alternative",r=>r.alternative],["Exp. %",r=>pct(r.expected_return_pct,2)],["Vol %",r=>pct(r.volatility_pct,1)],["Risk-adj.",r=>fmt(r.risk_adjusted,3)]],d.opportunity_cost)),
+  card("Score factors",table([["Factor",f=>f.factor],["Weight",f=>pct(f.weight*100,0)],["Score",f=>f.score==null?"missing":fmt(f.score,0)],["Why",f=>f.explanation]],d.score.factors),
+   el("p",{class:"small"},`Raw ${fmt(d.score.raw_score,1)} − missing-data penalty ${fmt(d.score.missing_data_penalty,1)} → final ${fmt(d.score.final_score,1)}. Overrides: ${(d.score.risk_overrides||[]).join("; ")||"none"}`),
+   el("p",{class:"small muted"},d.score.note)),
+  card("AI Investment Council",el("p",{},`Decision: ${d.council.decision} — ${d.council.decision_rationale}`),el("p",{class:"small"},(d.council.disagreements||[]).join(" ")),
+   table([["Agent",o=>o.agent],["Stance",o=>o.stance],["Conf.",o=>fmt(o.confidence,2)],["Summary",o=>o.summary],["Points",o=>list(o.points.concat(o.flags))]],d.council.opinions)),
+  card("Sources",list(d.source_references.map(s=>`Tier ${s.tier} · ${s.name}${s.url?" · "+s.url:""} · retrieved ${s.retrieved_at}`))))}
+const VIEWS={
+ async "Overview"(){const o=await api("/api/overview");const p=o.portfolio;
+  const halt=o.emergency&&o.emergency.active;$("banner").className=halt?"banner halt":"banner";
+  if(halt)$("banner").textContent=`EMERGENCY RESTRICTION ACTIVE: ${o.emergency.reason}. No new BUY recommendations.`;
+  return el("div",{},el("div",{class:"grid"},
+   card("Portfolio value",el("div",{class:"kpi"},fmt(p.total_value)),el("div",{class:"small muted"},`Cash ${fmt(p.cash)} · unrealised ${fmt(p.unrealised_pnl)} · realised ${fmt(p.realised_pnl)}`)),
+   card("Risk exposure",list(Object.entries((p.allocation||{}).asset_class||{}).map(([k,v])=>`${k}: ${pct(v)}`)),
+     el("div",{class:"small muted"},Object.keys(o.stress).length?`Worst stress: ${Math.min(...Object.values(o.stress))}%`:"No holdings entered")),
+   card("Market inputs",el("div",{},`Cash rate: ${o.macro.cash_rate??"not set"} · Gilt: ${o.macro.gilt_yield??"not set"} · Regime: ${o.macro.regime??"unknown"}`),
+     el("div",{class:"small muted"},"Set in config/macro.toml from authoritative sources.")),
+   card("Data providers",list(o.providers.map(x=>`${x.provider}: ${x.state}`)))),
+   el("div",{class:"grid",style:"margin-top:12px"},card("Best current opportunities",table(recCols.slice(0,7),o.best_opportunities,showRec))),
+   el("div",{class:"grid",style:"margin-top:12px"},card("Important alerts",table([["Type",a=>tag(a.category)],["Title",a=>a.title],["When",a=>a.created_at.slice(0,16)]],o.alerts)),
+    card("Recent scans",table([["When",s=>s.ts.slice(0,16)],["Mode",s=>s.mode],["Result",s=>s.headline]],o.scans))))},
+ async "Best Opportunities"(){const r=await api("/api/recommendations");const latest={};r.forEach(x=>{const k=x.ticker+x.investment_horizon;if(!latest[k])latest[k]=x});
+  return card("Ranked by score (latest per asset/strategy)",table(recCols,Object.values(latest).sort((a,b)=>b.opportunity_score-a.opportunity_score),showRec))},
+ async "Short-Term"(){return card("Short-term recommendations (days to months)",table(recCols,await api("/api/recommendations?horizon=short"),showRec))},
+ async "Long-Term"(){return card("Long-term recommendations (1 year+)",table(recCols,await api("/api/recommendations?horizon=long"),showRec))},
+ async "Global Markets"(){const o=await api("/api/overview");return el("div",{class:"grid"},
+  card("Macro inputs",el("p",{},`Cash rate ${o.macro.cash_rate??"not set"}% · Gilt yield ${o.macro.gilt_yield??"not set"}% · Regime ${o.macro.regime??"unknown"}`),
+   el("p",{class:"small muted"},"Live macro feeds (FRED, Bank of England, ONS) are interfaces until keys are configured and tested. See DATA_SOURCES.md.")),
+  card("Provider status",table([["Provider",x=>x.provider],["State",x=>x.state],["Tier",x=>x.tier],["Last success",x=>x.last_success||"never"],["Last error",x=>x.last_error||""]],o.providers)))},
+ async "Portfolio"(){const p=await api("/api/portfolio");const v=p.valuation;return el("div",{class:"grid"},
+  card("Valuation",el("div",{class:"kpi"},`${fmt(v.total_value)} ${v.base_currency}`),el("p",{class:"small"},`Cash ${fmt(v.cash)} · invested ${fmt(v.invested_value)} · contributions ${fmt(v.net_contributions)} · dividends ${fmt(v.dividends)} · fees ${fmt(v.fees_paid)}`),
+   v.missing_prices.length?el("p",{class:"small AVOID"},`No verified price for: ${v.missing_prices.join(", ")}`):null),
+  card("Holdings",table([["Symbol",x=>x.symbol],["Units",x=>fmt(x.units,4)],["Avg cost",x=>fmt(x.avg_cost_base)],["Price",x=>fmt(x.price)],["Value",x=>fmt(x.value_base)],["P&L",x=>`${fmt(x.unrealised_pnl)} (${pct(x.unrealised_pct)})`],["Weight",x=>pct(x.weight_pct)]],p.positions)),
+  ...["asset_class","sector","country","currency"].map(k=>card(`By ${k.replace("_"," ")}`,list(Object.entries(v.allocation[k]||{}).map(([a,b])=>`${a}: ${pct(b)}`)))))},
+ async "Watchlists"(){return card("Research universe (config/universe.toml)",table([["Symbol",a=>a.symbol],["Name",a=>a.name],["Class",a=>a.asset_class],["Exchange",a=>a.exchange],["Watchlist",a=>a.watch?"yes":""]],await api("/api/watchlist")))},
+ async "Research"(){const out=el("div",{});const hz=el("select",{},el("option",{value:"short"},"short-term"),el("option",{value:"long"},"long-term"));
+  const mode=el("select",{},el("option",{value:"user"},"full universe"),el("option",{value:"watchlist"},"watchlist"),el("option",{value:"portfolio"},"holdings"));
+  const run=el("button",{class:"act",onclick:async()=>{out.replaceChildren(el("p",{class:"muted"},"Scanning…"));try{const r=await api("/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({horizon:hz.value,mode:mode.value})});
+   out.replaceChildren(card(r.headline,table([["Symbol",x=>x.symbol],["Decision",x=>tag(x.decision)],["Score",x=>fmt(x.score,0)],["Why",x=>x.reasons.join("; ")]],r.results)))}catch(e){out.replaceChildren(card("Scan failed",el("p",{},e.message)))}}},"Run scan");
+  return el("div",{},card("User-requested scan",el("div",{class:"row"},hz,mode,run),el("p",{class:"small muted"},"Every candidate goes through verification, scoring, the council and the risk engine. WAIT and NO ACTION are normal results.")),out)},
+ async "Risk Management"(){const r=await api("/api/risk");return el("div",{class:"grid"},
+  card("Emergency restriction",el("p",{},r.emergency.active?`ACTIVE: ${r.emergency.reason}`:"Not active"),
+   el("button",{class:"act",onclick:async()=>{const reason=prompt(r.emergency.active?"Reason for lifting":"Reason for halting");if(reason==null)return;
+    await api("/api/emergency",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:!r.emergency.active,reason})});render()}},r.emergency.active?"Lift restriction":"Halt new buys")),
+  card("Stress tests (portfolio %)",list(Object.entries(r.stress).map(([k,v])=>`${k}: ${v}%`))),
+  card(`Risk policy ${r.policy.version}`,el("pre",{},JSON.stringify(r.policy,null,2))))},
+ async "AI Council"(){const recs=await api("/api/recommendations?limit=1");if(!recs.length)return card("AI Investment Council",el("p",{class:"muted"},"No deliberations yet. Run a scan."));
+  const d=await api(`/api/recommendations/${encodeURIComponent(recs[0].recommendation_id)}`);return recDetail(d)},
+ async "Alerts"(){return card("Alerts (OPPORTUNITY · ATTENTION · RISK)",table([["Type",a=>tag(a.category)],["Importance",a=>fmt(a.importance,0)],["Title",a=>a.title],["Message",a=>a.message],["When",a=>a.created_at.slice(0,16)]],await api("/api/alerts")))},
+ async "Journal"(){return card("Immutable decision journal (hash-chained, append-only)",table([["#",e=>e.seq],["Time",e=>e.ts.slice(0,19)],["Kind",e=>e.kind],["Ref",e=>e.ref||""],["Hash",e=>e.hash]],await api("/api/journal")))},
+ async "Performance"(){const p=await api("/api/performance");const pa=await api("/api/paper");return el("div",{class:"grid"},
+  ...Object.values(pa.accounts).map(a=>card(`Paper: ${a.account}`,el("div",{class:"kpi"},fmt(a.total)),el("div",{class:"small muted"},`${pct(a.return_pct,2)} · ${a.open_trades} open`))),
+  card("After-cost performance (auto-follow)",el("pre",{},JSON.stringify(p.performance,null,2))),
+  card("Calibration",el("pre",{},JSON.stringify(p.calibration,null,2))),
+  card("Closed paper trades",table([["Symbol",t=>t.symbol],["Account",t=>t.account],["Return",t=>pct(t.return_pct,2)],["vs benchmark",t=>t.excess_pct==null?"–":pct(t.excess_pct,2)],["Reason",t=>t.reason]],pa.closed)))},
+ async "Settings"(){const s=await api("/api/settings");return el("div",{class:"grid"},
+  card("Investor profile (config/profile.toml)",el("pre",{},JSON.stringify(s.profile,null,2))),
+  card("Keys configured (values never shown)",list(Object.entries(s.keys_configured).map(([k,v])=>`${k}: ${v?"yes":"no"}`)),el("p",{class:"small"},`Mode: ${s.mode} · simulated data allowed: ${s.simulated_allowed} · risk policy ${s.risk_policy_version}`)),
+  card("Providers",list(s.providers.map(x=>`${x.provider}: ${x.state}`))))},
+};
+function tick(){$("clock").textContent=new Date().toLocaleString("en-GB",{timeZone:"Europe/London",dateStyle:"medium",timeStyle:"short"})+" UK"}
+tick();setInterval(tick,30000);
+api("/api/health").then(h=>{$("health").textContent=`mode: ${h.mode} · journal: ${h.journal_integrity}`}).catch(()=>{$("health").textContent="API unreachable"});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+name: Investment Scout tests
+
+on:
+  pull_request:
+    paths: ["investment-scout/**", ".github/workflows/investment-scout-tests.yml"]
+  push:
+    paths: ["investment-scout/**", ".github/workflows/investment-scout-tests.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: investment-scout
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python -m scout.cli demo --steps 10 > /dev/null

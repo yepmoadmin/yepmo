@@ -1,0 +1,54 @@
+# Investment Scout risk policy (balanced risk appetite).
+# These are hard limits enforced in code. The AI council cannot override them.
+# Tightening is always allowed; loosening any limit is the investor's decision.
+version = "2026.11-1"
+
+[position]
+max_risk_per_trade_pct = 1.0        # max planned loss per position, % of portfolio
+max_position_pct = 5.0              # max size of any single position, % of portfolio
+max_position_pct_speculative = 2.0  # crypto, small caps, venture, options
+gap_slippage_multiplier = 1.5       # planned loss is inflated by this to allow for gaps through stops
+max_adv_participation_pct = 1.0     # position must be <= 1% of average daily traded value
+min_cash_reserve_pct = 5.0          # always keep this much cash
+
+[exposure]
+max_asset_class_pct = { equity = 80.0, etf = 100.0, index_fund = 100.0, crypto = 5.0, fx = 10.0, precious_metal = 10.0, commodity = 10.0, government_bond = 60.0, corporate_bond = 40.0, reit = 15.0, private_equity = 5.0, venture = 2.0, option = 5.0, other = 5.0 }
+max_sector_pct = 25.0
+max_country_pct = 60.0              # global trackers are often >60% US; flagged, not blocked, for index funds
+max_currency_pct_non_base = 70.0
+max_theme_pct = 20.0
+max_pair_correlation = 0.80         # new position vs any existing holding
+max_correlated_cluster_pct = 30.0   # combined weight of holdings correlated > max_pair_correlation
+
+[volatility]
+max_annual_volatility_pct = 60.0    # above this, a new position is rejected
+high_volatility_pct = 35.0          # above this, size is scaled down
+
+[leverage]
+max_gross_leverage = 1.0            # no leverage in research mode
+allow_short = false
+allow_naked_options = false
+
+[drawdown]
+portfolio_drawdown_warning_pct = 10.0
+portfolio_drawdown_halt_pct = 20.0  # no new buys when breached (emergency restriction)
+
+[liquidity]
+min_avg_daily_value_gbp = 500000.0
+max_spread_pct = 1.0
+
+[data]
+max_price_age_hours_short_term = 24
+max_price_age_hours_long_term = 96
+max_fundamentals_age_days = 200
+min_evidence_quality = 0.5          # 0..1, below this recommendations are rejected
+cross_source_price_tolerance_pct = 1.5
+
+[stress]
+max_stress_loss_pct = 30.0          # portfolio + candidate must lose less than this in any stress scenario
+
+[gates]
+# Minimum upside/downside asymmetry before an idea can be recommended.
+min_risk_reward_short = 2.0         # first target vs planned stop, after costs
+min_bull_bear_ratio_long = 2.0      # bull-case gain must be >= 2x bear-case loss
+min_score_to_recommend = 75.0       # 'strong candidate' or better
