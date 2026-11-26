@@ -141,13 +141,14 @@ class StooqProvider(MarketDataProvider):
         super().__init__()
         self.enabled = enabled if enabled is not None else os.environ.get("STOOQ_ENABLED", "false").lower() == "true"
         self.client = client
+        self.symbol_map: dict[str, str] = {}
 
     def configured(self) -> bool:
         return self.enabled
 
     def _fetch_history(self, symbol, start, end):
         import httpx
-        url = self.URL.format(symbol=symbol.lower())
+        url = self.URL.format(symbol=self.symbol_map.get(symbol, symbol).lower())
         client = self.client or httpx.Client(timeout=20)
         resp = client.get(url, headers={"User-Agent": "investment-scout/1.0"})
         if resp.status_code != 200 or "No data" in resp.text[:100]:
@@ -157,6 +158,8 @@ class StooqProvider(MarketDataProvider):
             bars = [b for b in bars if b.ts >= start]
         if end:
             bars = [b for b in bars if b.ts <= end]
+        if not bars:
+            raise DataUnavailable(f"stooq returned no usable rows for {symbol}")
         return PriceSeries(symbol=symbol, currency="unknown", bars=bars,
                            source=SourceRef(name="Stooq daily", tier=self.tier, url=url,
                                             retrieved_at=datetime.now(timezone.utc)))

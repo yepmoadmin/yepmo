@@ -18,10 +18,22 @@ def load_universe(path) -> list[tuple[Asset, bool]]:
     out = []
     for a in data.get("asset", []):
         watch = bool(a.pop("watchlist", False))
+        a.pop("data_symbol", None)
         a["asset_class"] = AssetClass(a["asset_class"])
         if "accessibility" in a:
             a["accessibility"] = Accessibility(a["accessibility"])
         out.append((Asset(**a), watch))
+    return out
+
+
+STOOQ_SUFFIX = {"LSE": ".uk", "NYSE": ".us", "NASDAQ": ".us", "XETRA": ".de"}
+
+
+def data_symbol_map(path) -> dict[str, str]:
+    """Provider ticker for each universe symbol (e.g. VWRL on LSE -> vwrl.uk on Stooq)."""
+    out = {}
+    for a in load_toml(path).get("asset", []):
+        out[a["symbol"]] = a.get("data_symbol") or a["symbol"].lower() + STOOQ_SUFFIX.get(a.get("exchange", ""), "")
     return out
 
 
@@ -75,7 +87,13 @@ def build_context(settings: Settings | None = None, journal: Journal | None = No
     profile = load_toml(settings.profile_path)
     profile["_allow_simulated"] = settings.allow_simulated
     policy = RiskPolicy.load(settings.risk_policy_path)
-    chain = chain or default_chain(settings)
+    if chain is None:
+        chain = default_chain(settings)
+        uni_path = settings.profile_path.parent / "universe.toml"
+        if uni_path.exists():
+            for p in chain.providers:
+                if hasattr(p, "symbol_map"):
+                    p.symbol_map.update(data_symbol_map(uni_path))
     portfolio = load_portfolio(journal, profile.get("base_currency", "GBP"))
     held = [s for s, p in portfolio.positions().items() if p.units > 0]
     prices, _ = latest_prices(chain, held)

@@ -68,6 +68,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOUT_DB_PATH", str(tmp_path / "api.db"))
     monkeypatch.setenv("SCOUT_CSV_DIR", str(tmp_path / "nomarket"))
     monkeypatch.setenv("SCOUT_API_TOKEN", "t0ken")
+    monkeypatch.setenv("STOOQ_ENABLED", "false")      # tests never touch the network
     monkeypatch.setenv("FMP_API_KEY", "fmp-SECRET-VALUE")
     import importlib
     import scout.api.server as srv
